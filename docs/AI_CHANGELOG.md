@@ -462,3 +462,12 @@ Add new entries at the top using this template:
 - Verification: `npm run guard:ai-protocol`
 - Delivery: repository workflow only; no POS behavior, app build, deployment, or production data changed
 - Follow-up: none
+
+## 2026-12-29 — Soft-remove employees instead of hard delete
+
+- Agent: Lovable
+- Scope: database only — `drizzle/migrations/0010_soft_remove_staff.sql` (`staff.removed_at`, `delete_staff`, `list_archived_staff_profiles`, `set_staff_active`)
+- Decision: `delete_staff` never deletes the row; it rejects employees with unpaid staff tab charges (amount shown, EN/TH) and the last active non-removed admin, otherwise sets `active = false, removed_at = now()`. Removed employees are hidden from the Inactive/Resigned list and cannot be reactivated. `list_staff()` is unchanged so historical names still resolve
+- Verification: migration applied to the POS database; column and the three function definitions read back; no staff row marked removed, no data backfilled
+- Delivery: database migration applied; no UI code changed, no frontend publish, no Android release
+- Follow-up: owner to verify removing an employee in Settings > Staff on a real device

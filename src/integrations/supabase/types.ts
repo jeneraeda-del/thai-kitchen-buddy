@@ -2385,6 +2385,7 @@ export type Database = {
           name: string
           pin_hash: string
           position: string
+          removed_at: string | null
           role: Database["public"]["Enums"]["app_role"]
         }
         ComputedFields: never
@@ -2395,6 +2396,7 @@ export type Database = {
           name: string
           pin_hash: string
           position?: string
+          removed_at?: string | null
           role?: Database["public"]["Enums"]["app_role"]
         }
         Update: {
@@ -2404,6 +2406,7 @@ export type Database = {
           name?: string
           pin_hash?: string
           position?: string
+          removed_at?: string | null
           role?: Database["public"]["Enums"]["app_role"]
         }
         Relationships: []
