@@ -131,10 +131,34 @@ function LineGate({ back }: { back: string }) {
     try { return Date.now() - Number(localStorage.getItem(addedKey) ?? 0) < 3 * 60 * 60 * 1000; } catch { return false; }
   });
   const [busy, setBusy] = useState(inLine);
+  // Shown after the friend step to LINE customers who have no phone on record.
+  const [form, setForm] = useState<{ idToken: string } | null>(null);
+  const [fullName, setFullName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [birthday, setBirthday] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const register = async (event: { preventDefault: () => void }) => {
+    event.preventDefault();
+    if (!form) return;
+    setSaving(true);
+    setFormError(null);
+    const res = await fetch("/api/public/wallet-register", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id_token: form.idToken, full_name: fullName, phone, birthday: birthday || undefined }),
+    }).catch(() => null);
+    if (res?.ok) return toMenu();
+    const data = await res?.json().catch(() => null);
+    setFormError(data?.error ?? "ลองใหม่อีกครั้ง / Please try again");
+    setSaving(false);
+  };
 
   useEffect(() => {
     if (!inLine) return;
     void (async () => {
+      let signupToken: string | null = null;
       try {
         const liff = await loadLiff();
         await liff.init({ liffId: LINE_LIFF_ID });
@@ -143,11 +167,13 @@ function LineGate({ back }: { back: string }) {
         if (liff.isLoggedIn()) {
           const idToken = liff.getIDToken();
           if (idToken && !idTokenExpired(idToken)) {
-            await fetch("/api/public/wallet-line", {
+            const res = await fetch("/api/public/wallet-line", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ guest_token: walletToken(), id_token: idToken }),
             }).catch(() => null);
+            const data = res?.ok ? await res.json().catch(() => null) : null;
+            if (data?.member && !data.member.phone) signupToken = idToken;
           }
         }
         const friend = await liff.getFriendship().then((f: any) => !!f.friendFlag).catch(() => false);
@@ -156,7 +182,8 @@ function LineGate({ back }: { back: string }) {
       } catch (error) {
         console.error("LINE add friend failed", error);
       }
-      toMenu();
+      if (!signupToken) return toMenu();
+      setForm({ idToken: signupToken });
     })();
   }, []);
 
@@ -166,6 +193,31 @@ function LineGate({ back }: { back: string }) {
     window.setTimeout(() => setTapped(true), 800);
     window.location.href = `https://liff.line.me/${LINE_LIFF_ID}?back=${encodeURIComponent(back)}`;
   };
+
+  if (form) {
+    return (
+      <div className="min-h-dvh grid place-items-center bg-[#FFF6EE] p-6">
+        <form onSubmit={register} className="w-full max-w-xs space-y-3 rounded-[2rem] bg-white px-6 pb-6 pt-8 shadow-xl shadow-[#D65527]/10">
+          <img src="/icon-512.png" alt="LONMOH" className="mx-auto h-24 w-24 rounded-full object-cover" />
+          <h1 className="text-center text-xl font-black text-[#D65527]">สมัครสมาชิก / Join</h1>
+          <div><Label htmlFor="gate-name">ชื่อ / Name</Label>
+            <Input id="gate-name" required minLength={2} autoComplete="name" value={fullName} onChange={(e) => setFullName(e.target.value)} /></div>
+          <div><Label htmlFor="gate-phone">เบอร์โทร / Phone</Label>
+            <Input id="gate-phone" required type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} /></div>
+          <div><Label htmlFor="gate-birthday">วันเกิด / Birthday (ไม่บังคับ)</Label>
+            <Input id="gate-birthday" type="date" value={birthday} onChange={(e) => setBirthday(e.target.value)} /></div>
+          {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}
+          <button type="submit" disabled={saving} className="flex h-12 w-full items-center justify-center rounded-full bg-[#D65527] text-base font-bold text-white disabled:opacity-60">
+            {saving ? <Loader2 className="h-5 w-5 animate-spin" /> : "สมัครสมาชิก / Join"}
+          </button>
+          <p className="text-center text-[11px] text-muted-foreground">ร้านเก็บข้อมูลนี้และบัญชี LINE เพื่อระบบสมาชิก</p>
+          <button type="button" onClick={toMenu} className="h-10 w-full text-sm text-muted-foreground underline underline-offset-4">
+            ข้าม / Skip
+          </button>
+        </form>
+      </div>
+    );
+  }
 
   return (
     <div className="relative min-h-dvh grid place-items-center overflow-hidden bg-[#FFF6EE] p-6">
