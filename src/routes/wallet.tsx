@@ -117,10 +117,13 @@ function WalletRoute() {
   const [back, setBack] = useState<string | null | undefined>(undefined);
   useEffect(() => setBack(menuPathFromUrl()), []);
   if (back === undefined) return null;
-  return back ? <LineGate back={back} /> : <WalletPage />;
+  // join=1 is the signup banner on the menu; without it this is the add-friend step.
+  const query = new URLSearchParams(window.location.search);
+  const join = `${query.get("join") ?? ""}${query.get("liff.state") ?? ""}`;
+  return back ? <LineGate back={back} join={join === "1" || join.includes("join=1")} /> : <WalletPage />;
 }
 
-function LineGate({ back }: { back: string }) {
+function LineGate({ back, join }: { back: string; join: boolean }) {
   const inLine = /\bLine\//i.test(navigator.userAgent);
   const toMenu = () => window.location.replace(`${back}${back.includes("?") ? "&" : "?"}lg=1`);
 
@@ -131,13 +134,16 @@ function LineGate({ back }: { back: string }) {
     try { return Date.now() - Number(localStorage.getItem(addedKey) ?? 0) < 3 * 60 * 60 * 1000; } catch { return false; }
   });
   const [busy, setBusy] = useState(inLine);
-  // Shown after the friend step to LINE customers who have no phone on record.
+  // Signup form, only when the customer asks for it from the menu banner.
   const [form, setForm] = useState<{ idToken: string } | null>(null);
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
   const [birthday, setBirthday] = useState("");
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+
+  // Hides the signup banner on this phone.
+  const rememberMember = () => { try { localStorage.setItem("lonmoh:member", "1"); } catch { /* ignore */ } };
 
   const register = async (event: { preventDefault: () => void }) => {
     event.preventDefault();
@@ -149,7 +155,7 @@ function LineGate({ back }: { back: string }) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id_token: form.idToken, full_name: fullName, phone, birthday: birthday || undefined }),
     }).catch(() => null);
-    if (res?.ok) return toMenu();
+    if (res?.ok) { rememberMember(); return toMenu(); }
     const data = await res?.json().catch(() => null);
     setFormError(data?.error ?? "ลองใหม่อีกครั้ง / Please try again");
     setSaving(false);
@@ -173,21 +179,23 @@ function LineGate({ back }: { back: string }) {
               body: JSON.stringify({ guest_token: walletToken(), id_token: idToken }),
             }).catch(() => null);
             const data = res?.ok ? await res.json().catch(() => null) : null;
-            if (data?.member && !data.member.phone) signupToken = idToken;
+            if (data?.member?.phone) rememberMember();
+            else if (data?.member) signupToken = idToken;
           }
         }
-        const friend = await liff.getFriendship().then((f: any) => !!f.friendFlag).catch(() => false);
+        if (join && signupToken) { setForm({ idToken: signupToken }); return; }
+        const friend = join || await liff.getFriendship().then((f: any) => !!f.friendFlag).catch(() => false);
         // Opening the line.me add-friend URL would close this page, so use the popup.
         if (!friend) await liff.requestFriendship();
       } catch (error) {
         console.error("LINE add friend failed", error);
       }
-      if (!signupToken) return toMenu();
-      setForm({ idToken: signupToken });
+      toMenu();
     })();
   }, []);
 
   const addFriend = () => {
+    if (join) { window.location.href = `https://liff.line.me/${LINE_LIFF_ID}?join=1&back=${encodeURIComponent(back)}`; return; }
     try { localStorage.setItem(addedKey, String(Date.now())); } catch { /* ignore */ }
     // Delay the button swap so it does not flash before LINE opens.
     window.setTimeout(() => setTapped(true), 800);
@@ -231,7 +239,7 @@ function LineGate({ back }: { back: string }) {
         <div aria-hidden className="mx-auto mt-3 h-1 w-12 rounded-full bg-[#D65527]/40" />
         {busy ? (
           <Loader2 className="mx-auto mt-7 h-10 w-10 animate-spin text-[#06C755]" />
-        ) : tapped ? (
+        ) : tapped && !join ? (
           <button type="button" onClick={toMenu}
             className="mt-7 flex h-14 w-full items-center justify-center rounded-full bg-[#D65527] text-lg font-bold text-white shadow-lg shadow-[#D65527]/30 active:scale-[0.97]">
             สั่งอาหาร / Order
@@ -240,10 +248,10 @@ function LineGate({ back }: { back: string }) {
           <button type="button" onClick={addFriend}
             className="mt-7 flex h-14 w-full items-center justify-center gap-2 rounded-full bg-[#06C755] text-lg font-bold text-white shadow-lg shadow-[#06C755]/30 transition-transform active:scale-[0.97]">
             <MessageCircle className="h-6 w-6 fill-white" />
-            Add Friend LINE
+            {join ? "สมัครผ่าน LINE" : "Add Friend LINE"}
           </button>
         )}
-        {(busy || !tapped) && (
+        {(busy || join || !tapped) && (
           <button type="button" onClick={toMenu} className="mt-3 h-10 px-4 text-sm text-muted-foreground underline underline-offset-4">
             ข้าม / Skip
           </button>

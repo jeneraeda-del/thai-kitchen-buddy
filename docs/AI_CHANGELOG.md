@@ -3,7 +3,7 @@
 ## 2026-12-30 — Member signup on the table LINE screen (needs Tony's approval before publish)
 
 - Agent: Claude Code (requested by Jenerae).
-- Scope: after Add Friend, LINE customers without a phone on record can register (name, phone, optional birthday) or skip. New `/api/public/wallet-register` verifies the LINE token; an existing membership links only when phone and name both match. No signup points, no database change.
+- Scope: signup is optional and never part of the scan steps. A small banner on the QR menu (hidden for members, staff mode and a non-empty basket) opens the form (name, phone, optional birthday). New `/api/public/wallet-register` verifies the LINE token; an existing membership links only when phone and name both match. No signup points, no database change.
 - Approval: NOT yet given. Tony's earlier approval covered the add-friend screen only; AGENTS.md still keeps member signup on SUNMI.
 - Verification: build with regression suite; browser test with mocked LINE and API.
 - Delivery: not merged or published. Real phone and real data not tested.
