@@ -243,7 +243,7 @@ function LineGate({ back }: { back: string }) {
             Add Friend LINE
           </button>
         )}
-        {!tapped && (
+        {(busy || !tapped) && (
           <button type="button" onClick={toMenu} className="mt-3 h-10 px-4 text-sm text-muted-foreground underline underline-offset-4">
             ข้าม / Skip
           </button>

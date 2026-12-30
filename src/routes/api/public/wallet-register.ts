@@ -65,7 +65,8 @@ export const Route = createFileRoute("/api/public/wallet-register")({
 
         const now = new Date().toISOString();
         if (matches.length === 0) {
-          const patch: Record<string, string> = { full_name, phone, updated_at: now };
+          // Drop the temporary guest labels so staff see a normal member.
+          const patch: Record<string, string | null> = { full_name, phone, nickname: null, member_group_en: null, member_group_th: null, imported_from: "table_qr", updated_at: now };
           if (birthday) patch.birthday = birthday;
           const { error } = await sb.from("members").update(patch).eq("id", current.id);
           if (error) return Response.json({ error: STAFF }, { status: 500 });
